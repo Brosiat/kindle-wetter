@@ -1,24 +1,46 @@
 name: Wetterbild
 
+# Selbstverkettet: Jeder Lauf rendert und veroeffentlicht das Bild, wartet bis kurz nach der
+# naechsten Viertelstunde (:03/:18/:33/:48) und startet dann den naechsten Lauf selbst.
+# Der GitHub-Zeitplan ist nur noch ein Waechter: Er startet die Kette neu, falls sie riss.
 on:
   schedule:
-    # alle 15 Minuten, versetzt (zur vollen Stunde ist bei GitHub am meisten los)
-    - cron: "3,18,33,48 * * * *"
+    - cron: "11,41 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: wetterbild
-  cancel-in-progress: true
+  actions: write
 
 jobs:
-  render-and-deploy:
+  waechter:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
+    steps:
+      - name: Kette pruefen und bei Bedarf neu starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          aktiv=$(gh run list -R "$REPO" -w wetter.yml --limit 30 --json status,event \
+            --jq '[.[] | select(.event != "schedule" and (.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending"))] | length')
+          echo "aktive Laeufe der Kette: $aktiv"
+          if [ "$aktiv" = "0" ]; then
+            echo "Kette ist gerissen, starte neu"
+            gh workflow run wetter.yml -R "$REPO"
+          fi
+
+  render-and-deploy:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Nur ein Lauf der Kette gleichzeitig; ein neuer Start ersetzt den wartenden alten.
+    concurrency:
+      group: wetterbild
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -43,3 +65,20 @@ jobs:
           path: public
       - id: deployment
         uses: actions/deploy-pages@v5
+      - name: Warten bis zur naechsten Viertelstunde plus 3 Minuten
+        run: |
+          m=$(date +%-M); s=$(date +%-S)
+          sek=$(( ((3 - m % 15 + 15) % 15) * 60 - s ))
+          if [ "$sek" -lt 600 ]; then sek=$((sek + 900)); fi
+          echo "warte $sek Sekunden"
+          sleep "$sek"
+      - name: Naechsten Lauf starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for i in 1 2 3; do
+            gh workflow run wetter.yml -R "$REPO" && exit 0
+            sleep 10
+          done
+          exit 1

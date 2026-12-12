@@ -3,7 +3,7 @@ name: Wetterbild
 on:
   schedule:
     # alle 15 Minuten, versetzt (zur vollen Stunde ist bei GitHub am meisten los)
-    - cron: "7,22,37,52 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
 
 permissions:

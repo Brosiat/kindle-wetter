@@ -374,7 +374,7 @@ def mid_final(im, d, data, now, y0, y1):
 # Der Kindle laedt das Bild nur zu diesen Zeiten (Akku sparen). Ortszeit, Abstand in Minuten.
 PLAN_WERKTAG = [("05:15", "09:30", 15), ("09:30", "15:30", 60), ("15:30", "19:00", 30), ("19:00", "23:00", 60)]
 PLAN_WOCHENENDE = [("07:00", "22:00", 60)]
-WAKE_MINUTE = 12  # Bild wird zu :07/:22/:37/:52 gerendert -> Kindle meldet sich 5 Min spaeter (:12/:27/:42/:57)
+WAKE_MINUTE = 8  # Bild wird zu :03/:18/:33/:48 gerendert -> Kindle meldet sich 5 Min spaeter (:08/:23/:38/:53)
 
 
 def _min(hhmm):

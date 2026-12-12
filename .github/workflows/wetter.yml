@@ -36,7 +36,7 @@ jobs:
   render-and-deploy:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     # Nur ein Lauf der Kette gleichzeitig; ein neuer Start ersetzt den wartenden alten.
     concurrency:
       group: wetterbild
@@ -69,7 +69,7 @@ jobs:
         run: |
           m=$(date +%-M); s=$(date +%-S)
           sek=$(( ((3 - m % 15 + 15) % 15) * 60 - s ))
-          if [ "$sek" -lt 600 ]; then sek=$((sek + 900)); fi
+          if [ "$sek" -lt 300 ]; then sek=$((sek + 900)); fi
           echo "warte $sek Sekunden"
           sleep "$sek"
       - name: Naechsten Lauf starten

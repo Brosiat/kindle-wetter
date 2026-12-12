@@ -137,9 +137,17 @@ def icon(kind, size, night=False):
     return im.resize((size, size), Image.LANCZOS)
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-        return r.read()
+def get(url, tries=4):
+    """Abruf mit Wiederholungen: ein kurzer Aussetzer (z. B. beim DWD-Server) soll nicht den ganzen Lauf kippen."""
+    import time
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                return r.read()
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep(3 * (k + 1))
 
 
 def merc(lat, lon):
@@ -436,6 +444,16 @@ def main(out):
                             font=F(13), fill=110)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     im.convert("L").save(out, optimize=True)
+    try:  # Querformat: Vorschau + zwei um 90 Grad gedrehte Fassungen fuer den Kindle
+        sys.path.insert(0, HERE)
+        import landscape
+        pub = os.path.dirname(os.path.abspath(out))
+        lim = landscape.landscape(data).convert("L")
+        lim.save(os.path.join(pub, "weather_land.png"), optimize=True)
+        lim.transpose(Image.ROTATE_90).save(os.path.join(pub, "weather_land_a.png"), optimize=True)
+        lim.transpose(Image.ROTATE_270).save(os.path.join(pub, "weather_land_b.png"), optimize=True)
+    except Exception as e:  # Hochformat soll nie am Querformat scheitern
+        print("querformat fehlgeschlagen:", e)
     nxt, loc = write_schedule(os.path.join(os.path.dirname(os.path.abspath(out)), "schedule.txt"), datetime.now(timezone.utc))
     print("ok", out, im.size, "naechster Kindle-Abruf:", loc)
 

@@ -1,0 +1,45 @@
+name: Wetterbild
+
+on:
+  schedule:
+    # alle 15 Minuten, versetzt (zur vollen Stunde ist bei GitHub am meisten los)
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: wetterbild
+  cancel-in-progress: true
+
+jobs:
+  render-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Pillow installieren
+        run: pip install pillow
+      - name: Bild rendern
+        env:
+          WETTER_LAT: ${{ secrets.WETTER_LAT }}
+          WETTER_LON: ${{ secrets.WETTER_LON }}
+          WETTER_CITY: ${{ secrets.WETTER_CITY }}
+        run: |
+          python render.py public/weather.png
+          cp index.html public/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v5

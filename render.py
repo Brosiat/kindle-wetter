@@ -12,7 +12,8 @@ import math
 import os
 import sys
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -369,6 +370,52 @@ def mid_final(im, d, data, now, y0, y1):
     d.text((L, cy1 + 102), "mm", font=F(14), fill=110)
 
 
+# ---------------------------------------------------------------- Aufweck-Plan fuer den Kindle
+# Der Kindle laedt das Bild nur zu diesen Zeiten (Akku sparen). Ortszeit, Abstand in Minuten.
+PLAN_WERKTAG = [("05:15", "09:30", 15), ("09:30", "15:30", 60), ("15:30", "19:00", 30), ("19:00", "23:00", 60)]
+PLAN_WOCHENENDE = [("07:00", "22:00", 60)]
+WAKE_MINUTE = 12  # Bild wird zu :07/:22/:37/:52 gerendert -> Kindle meldet sich 5 Min spaeter (:12/:27/:42/:57)
+
+
+def _min(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def interval_at(local):
+    """Abstand in Minuten zu dieser Ortszeit, oder None ausserhalb der aktiven Zeiten (Nacht)."""
+    plan = PLAN_WERKTAG if local.weekday() < 5 else PLAN_WOCHENENDE
+    t = local.hour * 60 + local.minute
+    for a, b, iv in plan:
+        if _min(a) <= t < _min(b):
+            return iv
+    return None
+
+
+def next_wake(now_utc):
+    """Naechster Aufweckzeitpunkt (Epoche, UTC) und der Abstand des Zielfensters.
+
+    Ein Zeitpunkt zaehlt, wenn er auf dem 15-Minuten-Raster liegt, in einem aktiven Fenster steht
+    und mindestens so weit in der Zukunft liegt wie der Abstand dieses Fensters.
+    """
+    local = now_utc.astimezone(ZoneInfo(TZ)).replace(second=0, microsecond=0)
+    base = local.replace(minute=0)
+    for k in range(0, 4 * 40):
+        cand = base + timedelta(minutes=WAKE_MINUTE + 15 * k)
+        iv = interval_at(cand)
+        if iv is not None and cand >= local + timedelta(minutes=iv):
+            return int(cand.timestamp()), iv
+    return int((local + timedelta(minutes=60)).timestamp()), 60  # Notfall-Rueckfall
+
+
+def write_schedule(path, now_utc):
+    nxt, iv = next_wake(now_utc)
+    loc = datetime.fromtimestamp(nxt, ZoneInfo(TZ)).strftime("%Y-%m-%d %H:%M")
+    with open(path, "w") as f:
+        f.write(f"render_epoch={int(now_utc.timestamp())}\nnext_epoch={nxt}\ninterval_min={iv or 0}\nnext_local={loc}\n")
+    return nxt, loc
+
+
 def fetch():
     url = (
         "https://api.open-meteo.com/v1/forecast"
@@ -389,7 +436,8 @@ def main(out):
                             font=F(13), fill=110)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     im.convert("L").save(out, optimize=True)
-    print("ok", out, im.size)
+    nxt, loc = write_schedule(os.path.join(os.path.dirname(os.path.abspath(out)), "schedule.txt"), datetime.now(timezone.utc))
+    print("ok", out, im.size, "naechster Kindle-Abruf:", loc)
 
 
 if __name__ == "__main__":

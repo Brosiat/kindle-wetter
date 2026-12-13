@@ -10,7 +10,7 @@ LW, LH = 1024, 758
 M = 24  # Aussenrand
 
 
-def landscape(data, map_time=None):
+def landscape(data, map_time=None, heute=None):
     now = datetime.fromisoformat(data["current"]["time"])
     im = Image.new("L", (LW, LH), 255)
     d = ImageDraw.Draw(im)
@@ -21,6 +21,12 @@ def landscape(data, map_time=None):
     d.text((LW - M, 14), f"{SHORT_DAY[now.weekday()]}, {now.day}.{now.month}.", font=F(30, True), fill=0, anchor="ra")
     d.text((LW - M, 50), f"Stand {now.strftime('%H:%M')}", font=F(18), fill=90, anchor="ra")
     d.line([M, 78, LW - M, 78], fill=0, width=3)
+    try:  # Putzplan und Gelber Sack zwischen Ort und Datum
+        import haushalt
+        from datetime import date as _date
+        haushalt.leiste(im, heute or now.date())
+    except Exception as e:
+        print("haushalts-leiste fehlgeschlagen:", e)
 
     # links oben: aktuelles Wetter
     code = cur["weather_code"]
@@ -30,12 +36,13 @@ def landscape(data, map_time=None):
     d.text((M, 236), f"gefühlt {round(cur['apparent_temperature'])}° · heute {round(daily['temperature_2m_min'][0])}° bis {round(daily['temperature_2m_max'][0])}°",
            font=F(19), fill=60)
     head, sub, slots, wetnow = r.rain_status(data, now)
-    r.pill(im, d, M, 270, 356, 36, f"Nächste 30 Min: {'Regen ab ' + head[-5:] if wetnow else 'trocken'}", wetnow)
+    r.pill(im, d, M, 270, 356, 36, f"{'Regen ab ' + head[-5:] if wetnow else 'Nächste 30 Min: trocken'}", wetnow)
 
     # links unten: Radarkarte
     mt = map_time or now
     rm, _ = r.radar_map(r.LAT, r.LON, 356, 252, caption=f"Radar {mt.strftime('%H:%M')} · © OSM, DWD")
     im.paste(rm, (M, 320))
+    r.wind_marker(im, M, 320, 252, *r.cloud_wind(data, now))
 
     # rechts: Stundenkurve
     px0, px1 = 404, LW - M

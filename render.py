@@ -327,6 +327,7 @@ def shell(data, middle, map_time=None):
     mt = map_time or now
     rm, _ = radar_map(LAT, LON, R - L, 200, caption=f"Radar {mt.strftime('%H:%M')} · © OpenStreetMap, DWD")
     im.paste(rm, (L, 104))
+    wind_marker(im, L, 104, 200, *cloud_wind(data, now))
     head, sub, slots, wetnow = rain_status(data, now)
     cur, daily = data["current"], data["daily"]
     code = cur["weather_code"]
@@ -424,17 +425,58 @@ def write_schedule(path, now_utc):
     return nxt, loc
 
 
+def cloud_wind(data, now):
+    """Windrichtung (woher, Grad) und Geschwindigkeit (km/h) fuer den Wolkenzug.
+    Der Wind in ca. 1,5 km Hoehe (850 hPa) steuert Regengebiete; der Bodenwind kann um 90 Grad und mehr abweichen."""
+    h = data["hourly"]
+    i = hour_index(data, now)
+    for rich, sp in (("wind_direction_850hPa", "wind_speed_850hPa"), ("wind_direction_10m", "wind_speed_10m")):
+        if h.get(rich) and h[rich][i] is not None and h[sp][i] is not None:
+            return h[rich][i], h[sp][i]
+    return None, None
+
+
+def wind_marker(im, x0, y0, h, von_grad, kmh, r=25):
+    """Filigraner Kompass oben links in der Karte (x0, y0 = linke obere Ecke): Pfeil zeigt, wohin die Wolken ziehen."""
+    if von_grad is None:
+        return
+    S = 4
+    cx, cy = x0 + 14 + r, y0 + 24 + r
+    size = (2 * r + 6) * S
+    lay = Image.new("L", (size, size), 255)
+    msk = Image.new("L", (size, size), 0)
+    d, m = ImageDraw.Draw(lay), ImageDraw.Draw(msk)
+    c = size / 2
+    m.ellipse([c - (r + 2) * S, c - (r + 2) * S, c + (r + 2) * S, c + (r + 2) * S], fill=255)
+    d.ellipse([c - r * S, c - r * S, c + r * S, c + r * S], fill=255, outline=0, width=max(1, int(0.9 * S)))
+    for k in range(4):  # Himmelsrichtungs-Striche
+        a = math.radians(90 * k)
+        d.line([c + math.sin(a) * (r - 1) * S, c - math.cos(a) * (r - 1) * S, c + math.sin(a) * (r - 6) * S, c - math.cos(a) * (r - 6) * S],
+               fill=0, width=int(0.9 * S))
+    nach = math.radians((von_grad + 180) % 360)  # Zugrichtung = Richtung, in die der Wind weht
+    ux, uy = math.sin(nach), -math.cos(nach)
+    tail, head = -0.62 * r, 0.72 * r
+    d.line([c + ux * tail * S, c + uy * tail * S, c + ux * head * S, c + uy * head * S], fill=0, width=int(1.3 * S))
+    for da in (150, -150):  # Pfeilspitze
+        a = nach + math.radians(da)
+        d.line([c + ux * head * S, c + uy * head * S, c + ux * head * S + math.sin(a) * 8 * S, c + uy * head * S - math.cos(a) * 8 * S],
+               fill=0, width=int(1.3 * S))
+    lay = lay.resize((2 * r + 6, 2 * r + 6), Image.LANCZOS)
+    msk = msk.resize((2 * r + 6, 2 * r + 6), Image.LANCZOS)
+    im.paste(lay, (cx - r - 3, cy - r - 3), msk)
+    ImageDraw.Draw(im).text((cx, cy - r - 4), "N", font=F(11), fill=0, anchor="mb")
+
+
 def fetch():
     url = (
         "https://api.open-meteo.com/v1/forecast"
         f"?latitude={LAT}&longitude={LON}&timezone={TZ}&forecast_days=6&wind_speed_unit=kmh"
         "&current=temperature_2m,apparent_temperature,weather_code,is_day"
-        "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code"
+        "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_850hPa,wind_direction_850hPa,wind_speed_10m,wind_direction_10m"
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
         "&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0"
     )
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-        return json.load(r)
+    return json.loads(get(url))
 
 
 def main(out):

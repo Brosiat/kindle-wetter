@@ -267,11 +267,21 @@ def paste_drops(im, x, y, p, h=18, anchor="l", width=None):
     return t
 
 
+def jetzt():
+    """Ortszeit beim Rendern (fuer 'Stand' und die Radar-Uhrzeit)."""
+    return datetime.now(ZoneInfo(TZ)).replace(tzinfo=None)
+
+
+def radar_zeit():
+    t = jetzt()
+    return t.replace(minute=t.minute - t.minute % 5, second=0, microsecond=0)
+
+
 def header(im, d, now, small=False):
     d.text((L, 20), CITY, font=F(40, True), fill=0)
     day = f"{SHORT_DAY[now.weekday()]}, {now.day}.{now.month}."
     d.text((R, 22), day, font=F(30, True), fill=0, anchor="ra")
-    d.text((R, 62), f"Stand {now.strftime('%H:%M')}", font=F(20), fill=90, anchor="ra")
+    d.text((R, 62), f"Stand {jetzt().strftime('%H:%M')}", font=F(20), fill=90, anchor="ra")
     d.line([L, 94, R, 94], fill=0, width=3)
 
 
@@ -331,7 +341,7 @@ def shell(data, middle, map_time=None):
     im = Image.new("L", (W, H), 255)
     d = ImageDraw.Draw(im)
     header(im, d, now)
-    mt = map_time or now
+    mt = map_time or radar_zeit()
     rm, _ = radar_map(LAT, LON, R - L, 200, caption=f"Radar {mt.strftime('%H:%M')} · © OpenStreetMap, DWD")
     im.paste(rm, (L, 104))
     wind_marker(im, L, 104, 200, *cloud_wind(data, now))
@@ -386,50 +396,8 @@ def mid_final(im, d, data, now, y0, y1):
     d.text((L, cy1 + 102), "mm", font=F(14), fill=110)
 
 
-# ---------------------------------------------------------------- Aufweck-Plan fuer den Kindle
-# Der Kindle laedt das Bild nur zu diesen Zeiten (Akku sparen). Ortszeit, Abstand in Minuten.
-PLAN_WERKTAG = [("05:15", "09:30", 15), ("09:30", "15:30", 60), ("15:30", "19:00", 30), ("19:00", "23:00", 60)]
-PLAN_WOCHENENDE = [("07:00", "22:00", 60)]
-WAKE_MINUTE = 8  # Bild wird zu :03/:18/:33/:48 gerendert -> Kindle meldet sich 5 Min spaeter (:08/:23/:38/:53)
-
-
-def _min(hhmm):
-    h, m = hhmm.split(":")
-    return int(h) * 60 + int(m)
-
-
-def interval_at(local):
-    """Abstand in Minuten zu dieser Ortszeit, oder None ausserhalb der aktiven Zeiten (Nacht)."""
-    plan = PLAN_WERKTAG if local.weekday() < 5 else PLAN_WOCHENENDE
-    t = local.hour * 60 + local.minute
-    for a, b, iv in plan:
-        if _min(a) <= t < _min(b):
-            return iv
-    return None
-
-
-def next_wake(now_utc):
-    """Naechster Aufweckzeitpunkt (Epoche, UTC) und der Abstand des Zielfensters.
-
-    Ein Zeitpunkt zaehlt, wenn er auf dem 15-Minuten-Raster liegt, in einem aktiven Fenster steht
-    und mindestens so weit in der Zukunft liegt wie der Abstand dieses Fensters.
-    """
-    local = now_utc.astimezone(ZoneInfo(TZ)).replace(second=0, microsecond=0)
-    base = local.replace(minute=0)
-    for k in range(0, 4 * 40):
-        cand = base + timedelta(minutes=WAKE_MINUTE + 15 * k)
-        iv = interval_at(cand)
-        if iv is not None and cand >= local + timedelta(minutes=iv):
-            return int(cand.timestamp()), iv
-    return int((local + timedelta(minutes=60)).timestamp()), 60  # Notfall-Rueckfall
-
-
-def write_schedule(path, now_utc):
-    nxt, iv = next_wake(now_utc)
-    loc = datetime.fromtimestamp(nxt, ZoneInfo(TZ)).strftime("%Y-%m-%d %H:%M")
-    with open(path, "w") as f:
-        f.write(f"render_epoch={int(now_utc.timestamp())}\nnext_epoch={nxt}\ninterval_min={iv or 0}\nnext_local={loc}\n")
-    return nxt, loc
+sys.path.insert(0, HERE)
+from plan import next_wake, write_schedule  # Aufweck-Plan, siehe plan.py
 
 
 def cloud_wind(data, now):

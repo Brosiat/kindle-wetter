@@ -19,7 +19,7 @@ def landscape(data, map_time=None, heute=None):
     # Kopf
     d.text((M, 14), r.CITY, font=F(36, True), fill=0)
     d.text((LW - M, 14), f"{SHORT_DAY[now.weekday()]}, {now.day}.{now.month}.", font=F(30, True), fill=0, anchor="ra")
-    d.text((LW - M, 50), f"Stand {now.strftime('%H:%M')}", font=F(18), fill=90, anchor="ra")
+    d.text((LW - M, 50), f"Stand {r.jetzt().strftime('%H:%M')}", font=F(18), fill=90, anchor="ra")
     d.line([M, 78, LW - M, 78], fill=0, width=3)
     try:  # Putzplan und Gelber Sack zwischen Ort und Datum
         import haushalt
@@ -39,7 +39,7 @@ def landscape(data, map_time=None, heute=None):
     r.pill(im, d, M, 270, 356, 36, f"{'Regen ab ' + head[-5:] if wetnow else 'Nächste 30 Min: trocken'}", wetnow)
 
     # links unten: Radarkarte
-    mt = map_time or now
+    mt = map_time or r.radar_zeit()
     rm, _ = r.radar_map(r.LAT, r.LON, 356, 252, caption=f"Radar {mt.strftime('%H:%M')} · © OSM, DWD")
     im.paste(rm, (M, 320))
     r.wind_marker(im, M, 320, 252, *r.cloud_wind(data, now))

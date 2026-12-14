@@ -180,12 +180,19 @@ def radar_map(lat, lon, w, h=None, zoom=9, tiles=5, src_w=768, caption="Radar ak
     url = ("https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap"
            f"&layers=dwd:Niederschlagsradar&styles=&crs=EPSG:3857&bbox={x0},{y0},{x1},{y1}"
            f"&width={px}&height={px}&format=image/png&transparent=true")
-    radar = Image.open(io.BytesIO(get(url))).convert("RGBA")
+    try:
+        radar = Image.open(io.BytesIO(get(url))).convert("RGBA")
+    except Exception as e:  # DWD-Aussetzer: Karte ohne Regenschicht statt gar kein Bild
+        print("radar nicht verfuegbar:", e)
+        radar = None
+        caption = "Radar nicht verfügbar · © OSM"
     g = base.convert("L").point(lambda v: 255 - int((255 - v) * 0.75))
-    inten = radar.convert("L").point(lambda v: min(110, max(0, int(v * 0.6))))
-    mask = radar.getchannel("A").point(lambda v: 255 if v > 20 else 0)
     out = g.copy()
-    out.paste(inten, (0, 0), mask)
+    mask = None
+    if radar is not None:
+        inten = radar.convert("L").point(lambda v: min(110, max(0, int(v * 0.6))))
+        mask = radar.getchannel("A").point(lambda v: 255 if v > 20 else 0)
+        out.paste(inten, (0, 0), mask)
     mx, my = (fx * n - (cx - half)) * 256, (fy * n - (cy - half)) * 256  # Kartenmitte = Luebeck, kein Marker
     s = w / src_w
     src_h = h / s
@@ -197,7 +204,7 @@ def radar_map(lat, lon, w, h=None, zoom=9, tiles=5, src_w=768, caption="Radar ak
     dd.rectangle([w - tw - 14, h - 22, w, h], fill=255)
     dd.text((w - 7, h - 20), caption, font=f, fill=70, anchor="ra")
     dd.rectangle([0, 0, w - 1, h - 1], outline=0, width=3)
-    return res, mask.getbbox() is not None
+    return res, mask is not None and mask.getbbox() is not None
 
 
 def rain_status(data, now):

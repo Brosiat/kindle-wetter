@@ -1,0 +1,57 @@
+# Abfuhrkalender Luebeck, Bezirk J: Datum, dann Tonnen (sack = Gelber Sack, bio, papier, rest).
+# Aus den Kalenderbildern abgelesen, bitte pruefen. * = Ersatztermin wegen Feiertag.
+# Bio/Papier/Rest fuer Dezember 2026 fehlen noch.
+2026-12-18 sack
+2027-01-02 sack *
+2027-01-04 bio rest
+2027-01-15 sack
+2027-01-18 bio papier rest
+2027-01-29 sack
+2027-02-01 bio rest
+2027-02-12 sack
+2027-02-15 bio papier rest
+2027-02-26 sack
+2027-03-01 bio rest
+2027-03-12 sack
+2027-03-15 bio papier rest
+2027-03-27 sack *
+2027-03-30 bio rest
+2027-04-09 sack
+2027-04-12 bio papier rest
+2027-04-23 sack
+2027-04-26 bio rest
+2027-05-08 sack *
+2027-05-10 bio papier rest
+2027-05-22 sack *
+2027-05-24 bio rest
+2027-06-04 sack
+2027-06-07 bio papier rest
+2027-06-18 sack
+2027-06-21 bio rest
+2027-07-02 sack
+2027-07-05 bio papier rest
+2027-07-16 sack
+2027-07-19 bio rest
+2027-07-30 sack
+2027-08-02 bio papier rest
+2027-08-13 sack
+2027-08-16 bio rest
+2027-08-27 sack
+2027-08-30 bio papier rest
+2027-09-10 sack
+2027-09-13 bio rest
+2027-09-24 sack
+2027-09-27 bio papier rest
+2027-10-08 sack
+2027-10-11 bio rest
+2027-10-22 sack
+2027-10-25 bio papier rest
+2027-11-05 sack
+2027-11-08 bio rest
+2027-11-19 sack
+2027-11-22 bio papier rest
+2027-12-03 sack
+2027-12-06 bio rest
+2027-12-17 sack
+2027-12-20 bio papier rest
+2027-12-31 sack

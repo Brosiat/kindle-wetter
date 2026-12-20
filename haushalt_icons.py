@@ -676,3 +676,36 @@ def vorschau(path):
 if __name__ == "__main__":
     import sys
     vorschau(sys.argv[1] if len(sys.argv) > 1 else "vorschau_symbole.png")
+
+
+def _tonne(c, grau):
+    """Muelltonne: Korpus, Deckel, Griff."""
+    c.poly([(14, 18), (50, 18), (46, 56), (18, 56)], fill=grau, outline=0, w=3)
+    c.rect(10, 11, 54, 18, 0)  # Deckel
+    c.line([(24, 7), (40, 7)], 3)  # Griff
+
+
+def icon_bio(size=48):
+    """Biotonne: mittelgrau mit weissem Blatt."""
+    c = _Canvas(size)
+    _tonne(c, 120)
+    blatt = _q((22, 46), (22, 26), (42, 26))[:] + _q((42, 26), (42, 46), (22, 46))[1:]
+    c.poly(blatt, fill=255, outline=0, w=2)
+    c.line([(22, 46), (36, 32)], 2)
+    return c.done()
+
+
+def icon_papier(size=48):
+    """Papiertonne: hell mit P."""
+    c = _Canvas(size)
+    _tonne(c, 215)
+    c.text((32, 37), "P", 28, fill=0)
+    return c.done()
+
+
+def icon_rest(size=48):
+    """Restmuelltonne: fast schwarz mit weissem R."""
+    c = _Canvas(size)
+    _tonne(c, 40)
+    c.text((32, 37), "R", 28, fill=255)
+    return c.done()

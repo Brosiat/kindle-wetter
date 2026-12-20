@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
   actions: write
@@ -63,6 +63,26 @@ jobs:
         run: |
           python render.py public/weather.png
           cp index.html public/index.html
+      - name: Termine rendern (hoechstens alle 4 Stunden, schont wasgehtapp.de)
+        id: termine
+        continue-on-error: true
+        run: |
+          mkdir -p cache
+          letzte=$(cat cache/termine_last.txt 2>/dev/null || echo 0)
+          jetzt=$(date +%s)
+          if [ ! -f cache/termine.png ] || [ $((jetzt - letzte)) -ge 14400 ]; then
+            echo "rendere termine.png neu"
+            python termine.py cache/termine.png
+            echo "$jetzt" > cache/termine_last.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add cache/termine.png cache/termine_last.txt
+            git commit -m "Termine aktualisiert" || true
+            for i in 1 2 3; do git push && break; sleep 5; git pull --rebase; done
+          else
+            echo "termine.png ist noch aktuell ($(( (jetzt - letzte) / 60 )) min alt), ueberspringe"
+          fi
+          cp cache/termine.png public/termine.png 2>/dev/null || true
       - uses: actions/configure-pages@v6
         if: steps.render.outcome == 'success'
       - uses: actions/upload-pages-artifact@v5
